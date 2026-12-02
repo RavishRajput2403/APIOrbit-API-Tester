@@ -7,8 +7,8 @@
 @media (min-width: 1200px) {
   .page.simple { grid-template-columns: minmax(0, 7fr) minmax(400px, 5fr); grid-template-rows: auto; grid-template-areas: 'req resp'; }
   .page.simple > .card:nth-child(1) { grid-area: req; }
-  .page.simple > .card:nth-child(2) { grid-area: resp; position: sticky; top: 100px; align-self: start; max-height: calc(100vh - 120px); overflow-y: auto; overscroll-behavior: contain; }
-  .page.simple .resp-view .code { max-height: max(300px, calc(100vh - 380px)); }
+  .page.simple > .card:nth-child(2) { grid-area: resp; position: sticky; top: 100px; align-self: start; max-height: calc(100vh / var(--z) - 120px); overflow-y: auto; overscroll-behavior: contain; }
+  .page.simple .resp-view .code { max-height: max(300px, calc(100vh / var(--z) - 380px)); }
 }
 
 /* ---------- Request line ---------- */
