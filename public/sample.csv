@@ -1,0 +1,11 @@
+name,email,role
+Alice Johnson,alice@example.com,admin
+Bob Smith,bob@example.com,user
+Carol Lee,carol@example.com,user
+David Kumar,david@example.com,editor
+Eve Martinez,eve@example.com,user
+Frank Wilson,frank@example.com,viewer
+Grace Chen,grace@example.com,user
+Hank Patel,hank@example.com,admin
+Ivy Brown,not-an-email,user
+Jack Davis,jack@example.com,user

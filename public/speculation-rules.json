@@ -1,0 +1,8 @@
+{
+  "prefetch": [
+    { "where": { "href_matches": ["/", "/index.html", "/runner.html", "/sequence.html"] }, "eagerness": "eager" }
+  ],
+  "prerender": [
+    { "where": { "href_matches": ["/", "/index.html", "/runner.html", "/sequence.html"] }, "eagerness": "moderate" }
+  ]
+}

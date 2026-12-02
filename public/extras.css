@@ -1,0 +1,263 @@
+/* APIOrbit advanced CSS layer. Loaded AFTER styles.css.
+   Pure CSS, no libraries, no card movement. Every colour comes from the tokens at the top of
+   styles.css, so the palette and background are exactly as before.
+   Each block is independent: delete any block to remove just that effect.
+   Newer features are wrapped in @supports, so older browsers simply skip them. */
+
+@property --ring { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@property --fill { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+
+/* ============================================================
+   1. Type polish: fluid sizes, balanced headings, nicer paragraphs
+   ============================================================ */
+html { scrollbar-gutter: stable; }
+.brand h1 { font-size: clamp(19px, 1.6vw + 14px, 24px); }
+.step-head h2 { font-size: clamp(18px, 1vw + 14px, 22px); text-wrap: balance; }
+.step-head p, .hint, .note, .empty, .summary { text-wrap: pretty; }
+input, textarea, select { caret-color: var(--accent); }
+.check input, input[type='range'] { accent-color: var(--accent-solid); }
+
+/* ============================================================
+   4. :has() highlights, no JavaScript
+   ============================================================ */
+/* The card you are working in gets a soft coloured halo. */
+.card { transition: box-shadow 0.3s, border-color 0.3s; }
+.card:has(:focus-visible) { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: var(--shadow-lift), 0 0 0 4px color-mix(in srgb, var(--accent) 10%, transparent); }
+/* The label of the box you are typing in turns orange. */
+.field:has(input:focus-visible, textarea:focus-visible, select:focus-visible) > label,
+.field:has(input:focus-visible, textarea:focus-visible, select:focus-visible) > .label-row .label { color: var(--accent-text); }
+/* Failed rows get a red marker on the left edge, passed rows a green one. */
+.results tbody tr:has(.pill.fail) td:first-child { box-shadow: inset 4px 0 0 var(--fail); }
+.results tbody tr:has(.pill.pass) td:first-child { box-shadow: inset 4px 0 0 color-mix(in srgb, var(--pass) 70%, transparent); }
+/* A soft zebra stripe. */
+.results tbody tr:nth-child(even):not(:hover):not(.selected) td { background: color-mix(in srgb, var(--tint) 45%, transparent); }
+/* The delay box lights up when one of its presets is selected. */
+.delay-row:has(.preset.on:not(:first-child)) { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+
+/* ============================================================
+   5. Container queries: layouts react to the card width, not the screen
+   ============================================================ */
+.card { container-type: inline-size; container-name: card; }
+@container card (max-width: 620px) {
+  .data-grid, .more-grid { grid-template-columns: 1fr; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .delay-row .presets { flex-basis: 100%; }
+}
+@container card (max-width: 430px) {
+  .actions .btn { flex: 1 1 100%; }
+  .results-head { flex-direction: column; align-items: stretch; }
+}
+
+/* ============================================================
+   6. Text boxes grow with what you type
+   ============================================================ */
+@supports (field-sizing: content) {
+  #payload, #csvText, #extraHeaders { field-sizing: content; min-height: 6.5lh; max-height: 22lh; }
+  #extraHeaders { min-height: 3.2lh; }
+}
+
+/* ============================================================
+   7. Main buttons: raised key, light sweep, and a spinning ring on hover
+   ============================================================ */
+.btn.primary, .new-btn {
+  --edge: color-mix(in srgb, var(--accent-solid) 62%, #000);
+  position: relative; isolation: isolate;
+  background-image:
+    linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, 0.38) 50%, transparent 62%),
+    linear-gradient(135deg, var(--accent-2), var(--accent-solid));
+  background-size: 260% 100%, 100% 100%; background-position: 160% 0, 0 0; background-repeat: no-repeat;
+  box-shadow: 0 5px 0 var(--edge), var(--btn-glow);
+  transition: transform 0.12s, box-shadow 0.12s, background-position 0.7s;
+}
+.btn.primary:hover:not(:disabled), .new-btn:hover { transform: translateY(-2px); background-position: -60% 0, 0 0; box-shadow: 0 7px 0 var(--edge), var(--btn-glow); }
+.btn.primary:active:not(:disabled), .new-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--edge), 0 4px 10px -2px rgba(255, 106, 19, 0.4); }
+.btn.primary:disabled { box-shadow: 0 5px 0 color-mix(in srgb, var(--line-strong) 85%, #000); background-image: linear-gradient(135deg, var(--accent-2), var(--accent-solid)); background-size: 100% 100%; }
+@supports (background: conic-gradient(from var(--ring), red, blue)) {
+  .btn.primary:not(:disabled)::before, .new-btn::before {
+    content: ''; position: absolute; inset: -3px; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity 0.25s;
+    background: conic-gradient(from var(--ring), transparent 0 55%, var(--accent-2) 80%, #fff 90%, transparent 100%);
+    animation: ring-spin 2.2s linear infinite; animation-play-state: paused;
+  }
+  .btn.primary:not(:disabled):hover::before, .btn.primary:not(:disabled):focus-visible::before, .new-btn:hover::before, .new-btn:focus-visible::before { opacity: 1; animation-play-state: running; }
+  @keyframes ring-spin { to { --ring: 360deg; } }
+}
+
+/* ============================================================
+   8. Step number: a ring that fills as you scroll past its card
+   ============================================================ */
+.step-num { position: relative; box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 14%, transparent), 0 14px 22px -6px rgba(232, 85, 10, 0.55); }
+
+/* ============================================================
+   9. Drop zone: a travelling dashed glow when a file is dragged over it
+   ============================================================ */
+.drop:has(input:focus-visible) { border-color: var(--accent); }
+@supports (background: conic-gradient(from var(--ring), red, blue)) {
+  .drop { position: relative; }
+  .drop.over::before {
+    content: ''; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none; padding: 2px;
+    background: conic-gradient(from var(--ring), transparent 0 60%, var(--accent) 85%, transparent);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: ring-spin 1.6s linear infinite;
+  }
+}
+
+/* ============================================================
+   10. Run tape: solid shaded bars, running bars shimmer
+   ============================================================ */
+.tick {
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.16));
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14), 0 3px 0 rgba(0, 0, 0, 0.07);
+}
+.tick:hover { transform: translateY(-3px); }
+.tick.running { animation: pulse 1s ease-in-out infinite, shimmer 1.4s linear infinite; background-size: 100% 200%; }
+@keyframes shimmer { to { background-position: 0 200%; } }
+
+/* ============================================================
+   11. Entry animations without JavaScript (@starting-style)
+   ============================================================ */
+.toast { transition: opacity 0.25s, transform 0.25s; }
+@starting-style { .toast { opacity: 0; transform: translateY(10px) scale(0.97); } }
+.drawer { transform: perspective(1600px) translateX(100%) rotateY(-16deg); transform-origin: right center; }
+.drawer.open { transform: perspective(1600px) translateX(0) rotateY(0deg); }
+.modal form { animation: modal-in 0.4s cubic-bezier(0.2, 0.9, 0.2, 1); transform-origin: 50% 100%; }
+@keyframes modal-in { from { opacity: 0; transform: perspective(900px) rotateX(-18deg) translateY(24px); } }
+
+/* ============================================================
+   12. Logo: spins in 3D on hover; header glass gets a subtle edge
+   ============================================================ */
+.brand { perspective: 500px; }
+.brand .logo { transition: transform 0.9s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.brand:hover .logo { transform: rotateY(360deg); }
+.top { box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 8%, transparent), 0 10px 30px -18px rgba(110, 50, 10, 0.25); }
+[data-theme='dark'] .top { box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 10%, transparent), 0 10px 30px -18px rgba(0, 0, 0, 0.8); }
+
+/* ============================================================
+   13. Segmented switches and chips: smooth, tactile
+   ============================================================ */
+.seg span, .preset, .var { transition: background 0.2s, color 0.2s, box-shadow 0.2s, transform 0.15s, border-color 0.2s; }
+.seg input:active + span, .preset:active, .var:active { transform: scale(0.96); }
+.seg input:checked + span { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 1px 2px rgba(110, 50, 10, 0.10), 0 6px 14px -4px rgba(110, 50, 10, 0.22); }
+[data-theme='dark'] .seg input:checked + span { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 6px 16px -4px rgba(255, 138, 61, 0.5); }
+
+/* ============================================================
+   14. Print: results only, plain colours
+   ============================================================ */
+@media print {
+  body::before, .top, .btn, .actions, .drawer, .scrim, .toasts, #pwModal { display: none !important; }
+  .card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
+}
+
+/* ============================================================
+   Mode switch in the header: Request (one call) | Runner (a CSV, many calls)
+   ============================================================ */
+.mode-nav { display: inline-flex; gap: 4px; padding: 4px; background: var(--tint); border-radius: 999px; }
+.mode-nav a {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 18px; border-radius: 999px;
+  font-weight: 700; font-size: 14px; color: var(--ink-2); text-decoration: none;
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.mode-nav a:hover { color: var(--ink); }
+.mode-nav a.go:not([aria-current]) { color: var(--accent-text); }
+.mode-nav a[aria-current='page'] { background: var(--card); color: var(--accent-text); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 6px 14px -4px rgba(110, 50, 10, 0.22); }
+[data-theme='dark'] .mode-nav a[aria-current='page'] { background: linear-gradient(135deg, var(--accent-2), var(--accent)); color: var(--on-accent); box-shadow: 0 6px 16px -4px rgba(255, 138, 61, 0.5); }
+.mode-nav svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.mode-nav a.go svg { fill: currentColor; stroke-width: 1.4; }
+@media (max-width: 860px) {
+  .top-inner { flex-wrap: wrap; }
+  .mode-nav { order: 3; width: 100%; }
+  .mode-nav a { flex: 1; justify-content: center; }
+}
+
+/* ============================================================
+   BIG SCREENS (laptops and desktops, 1200px and wider)
+   Phones and tablets keep the single column. On a wide screen the page
+   becomes two columns, so it fills the width instead of floating in the middle:
+     left  = Step 1 (where to send) and Step 2 (data and payload)
+     right = Step 3 (send, watch, results), which gets the most room
+   To go back to one column everywhere, delete this block.
+   ============================================================ */
+@media (min-width: 1200px) {
+  .wrap { width: min(2200px, 100%); padding-left: 28px; padding-right: 28px; }
+  .page {
+    grid-template-columns: minmax(0, 7fr) minmax(400px, 5fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: 'one run' 'two run';
+    column-gap: 28px; row-gap: 24px; align-items: start;
+  }
+  .page > .card:nth-child(1) { grid-area: one; }
+  .page > .card:nth-child(2) { grid-area: two; }
+  .page > .card:nth-child(3) { grid-area: run; }
+  /* Step 3 stays pinned under the header while the left column scrolls past.
+     The controls stay put; only the results table scrolls inside the card. */
+  .page > .card:nth-child(3) {
+    position: sticky; top: 100px; align-self: start;
+    display: flex; flex-direction: column;
+    max-height: calc(100vh - 120px); overflow-y: auto; overscroll-behavior: contain;
+  }
+  .page > .card:nth-child(3) > * { flex-shrink: 0; }
+  .page > .card:nth-child(3) > .results-wrap { flex: 1 1 auto; min-height: 200px; max-height: none; }
+  /* Tighter spacing inside the pinned card, so most of its height goes to the results table. */
+  .page > .card:nth-child(3) { padding: 20px 24px 22px; }
+  .page > .card:nth-child(3) .step-head { margin-bottom: 14px; }
+  .page > .card:nth-child(3) .step-num { width: 34px; height: 34px; font-size: 15px; }
+  .page > .card:nth-child(3) .step-head h2 { font-size: 19px; }
+  .page > .card:nth-child(3) .more { margin-bottom: 10px; }
+  .page > .card:nth-child(3) .more summary { padding: 8px 16px; }
+  .page > .card:nth-child(3) .delay-row { margin-bottom: 14px; padding: 10px 14px; }
+  .page > .card:nth-child(3) .delay-row .hint { display: none; }
+  .page > .card:nth-child(3) .actions .btn.big { padding: 10px 24px; font-size: 15px; }
+  .page > .card:nth-child(3) .summary { margin: 12px 0 8px; font-size: 15px; }
+  .page > .card:nth-child(3) .tape { min-height: 56px; max-height: 110px; padding: 8px 14px; }
+  .page > .card:nth-child(3) .stats { margin: 10px 0 14px; gap: 10px; }
+  .page > .card:nth-child(3) .stat { padding: 8px 14px; }
+  .page > .card:nth-child(3) .stat dd { font-size: 22px; }
+  .page > .card:nth-child(3) .results-head { margin-bottom: 8px; }
+}
+/* Very large monitors: a little more air and a wider results area. */
+@media (min-width: 1700px) {
+  .wrap { width: min(2400px, 100%); padding-left: 36px; padding-right: 36px; }
+  .page { grid-template-columns: minmax(0, 3fr) minmax(460px, 2fr); column-gap: 36px; }
+  .card { padding: 32px 36px 36px; }
+}
+/* Short laptop screens: keep the first card compact. */
+@media (min-width: 1200px) and (max-height: 760px) {
+  .page { row-gap: 18px; }
+  .card { padding-top: 22px; padding-bottom: 24px; }
+}
+
+/* ============================================================
+   Calm mode: no motion for people who ask for it
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .top::after, .page > .card, .step-num::after { animation: none !important; }
+  .top::after { display: none; }
+  .brand:hover .logo { transform: none; }
+  .btn.primary::before, .new-btn::before, .drop.over::before { animation: none !important; }
+  .modal form { animation: none; }
+}
+
+/* Sequence link in the header nav: open circles joined by lines (all pages) */
+.mode-nav a.seq-link svg circle { fill: none; }
+@media (max-width: 860px) { .mode-nav a { padding-left: 10px; padding-right: 10px; } }
+
+/* Sequence link in the header nav: open circles joined by lines (all pages) */
+.mode-nav a.seq-link svg circle { fill: none; }
+@media (max-width: 860px) { .mode-nav a { padding-left: 10px; padding-right: 10px; } }
+
+/* ============================================================
+   Smooth scrolling
+   - The right-hand panel starts exactly where it sticks (100px) and the page leaves just
+     enough room at the bottom, so the panel stays still while the left side scrolls.
+   - No effects that repaint on every scroll (blurred header, scroll-linked animations).
+   ============================================================ */
+.top { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--card); }
+@media (min-width: 1200px) {
+  .page { padding-top: 28px; padding-bottom: 20px; }
+}
+/* Runner: keep the four run buttons on one line in the narrower right column. */
+@media (min-width: 1200px) {
+  .page > .card:nth-child(3) .actions { gap: 8px; }
+  .page > .card:nth-child(3) .actions .btn { padding: 9px 14px; }
+  .page > .card:nth-child(3) .actions .btn.big { padding: 10px 20px; }
+}

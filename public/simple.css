@@ -1,0 +1,106 @@
+/* APIOrbit: styles for the home page (index.html) only. Loaded after styles.css and extras.css.
+   Colours come from the tokens in styles.css, so light and dark mode work automatically. */
+
+/* ---------- Layout: request on the left, response on the right (laptops), stacked on phones ---------- */
+.step-num svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.step-head .hist { margin-left: auto; }
+@media (min-width: 1200px) {
+  .page.simple { grid-template-columns: minmax(0, 7fr) minmax(400px, 5fr); grid-template-rows: auto; grid-template-areas: 'req resp'; }
+  .page.simple > .card:nth-child(1) { grid-area: req; }
+  .page.simple > .card:nth-child(2) { grid-area: resp; position: sticky; top: 100px; align-self: start; max-height: calc(100vh - 120px); overflow-y: auto; overscroll-behavior: contain; }
+  .page.simple .resp-view .code { max-height: max(300px, calc(100vh - 380px)); }
+}
+
+/* ---------- Request line ---------- */
+.req-line { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
+.req-line select { font-weight: 800; }
+.req-line .btn.big { padding: 11px 28px; }
+.tabs { margin: 20px 0 16px; overflow-x: auto; }
+.tabs span { padding-left: 14px; padding-right: 14px; }
+.tabs b:empty { display: none; }
+.panel[hidden] { display: none; }
+.panel > .hint { margin-bottom: 12px; }
+.panel .seg { margin-bottom: 18px; }
+.runner-hint { margin-top: 22px; }
+.runner-hint a { color: var(--accent-text); font-weight: 700; }
+
+/* ---------- Key / value rows ---------- */
+.kv { display: grid; gap: 8px; }
+.kv-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.kv-row input[type='checkbox'] { width: 18px; height: 18px; margin: 0 2px; accent-color: var(--accent-solid); }
+.kv-row .icon-btn { width: 34px; height: 34px; }
+.kv-row.is-blank input[type='checkbox'], .kv-row.is-blank .kv-x { visibility: hidden; }
+.kv-row input[type='text'] { padding: 9px 12px; }
+#body { min-height: 220px; }
+.label-row { margin-bottom: 6px; }
+
+/* ---------- Response ---------- */
+.resp-empty {
+  display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 260px; padding: 28px 16px; text-align: center;
+  color: var(--ink-3); border: 2px dashed var(--line-strong); border-radius: 20px;
+  background: radial-gradient(circle at 50% 0%, var(--tint), transparent 75%), var(--sunken);
+}
+.resp-empty svg { width: 34px; height: 34px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.resp-empty strong { color: var(--ink); font-size: 16px; }
+kbd { padding: 1px 7px; font: 500 12px var(--mono); color: var(--ink-2); background: var(--card); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 6px; }
+.spinner { width: 30px; height: 30px; border: 3px solid var(--line-strong); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.resp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 14px; }
+.resp-bar .meta { color: var(--ink-2); font-size: 14px; font-weight: 600; }
+.resp-actions { display: flex; gap: 2px; margin-left: auto; flex-wrap: wrap; }
+.pill.big { padding: 5px 14px 5px 11px; font-size: 14px; }
+.code-status { font-weight: 700; font-size: 15px; }
+.code-status.ok { color: var(--pass); }
+.code-status.warn { color: var(--warn); }
+.code-status.bad { color: var(--fail); }
+.callout { margin: 0 0 14px; }
+.resp-view h4 { margin: 16px 0 6px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.resp-view .code { max-height: 460px; }
+.resp-view .reqline { margin-top: 4px; }
+.view-row { display: flex; margin-bottom: 10px; }
+.view-row .seg { display: inline-flex; width: auto; }
+.hdr-table td { padding: 7px 14px; font-size: 12.5px; vertical-align: top; word-break: break-all; }
+.hdr-table td:first-child { color: var(--accent-text); white-space: nowrap; width: 1%; }
+
+/* HTTP method chips */
+.method { text-transform: none; }
+.m-get { background: #15803d; } .m-post { background: var(--accent-solid); } .m-put { background: #2563eb; }
+.m-patch { background: #7c3aed; } .m-delete { background: #dc2626; }
+.hist .method { color: #fff; padding: 1px 8px; font: 600 11px var(--mono); border-radius: 6px; }
+
+/* ---------- History drop-down ---------- */
+.hist { position: relative; }
+.hist summary {
+  list-style: none; cursor: pointer; padding: 7px 14px; font-weight: 700; font-size: 14px; color: var(--ink-2);
+  background: var(--tint); border-radius: 999px; transition: color 0.15s, background 0.15s;
+}
+.hist summary::-webkit-details-marker { display: none; }
+.hist summary:hover, .hist[open] summary { color: var(--accent-text); }
+.hist-pop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 6; width: min(440px, calc(100vw - 48px)); padding: 8px;
+  background: var(--card); border: 1px solid var(--line-strong); border-radius: 18px; box-shadow: var(--shadow-lift);
+}
+.hist-list { display: grid; max-height: 320px; overflow: auto; }
+.hist-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 10px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; background: transparent; border: 0; border-radius: 12px; }
+.hist-item:hover, .hist-item:focus-visible { background: var(--tint); }
+.hist-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--ink-2); }
+.hist-empty { padding: 16px; text-align: center; }
+.hist-pop > .btn { margin: 6px 0 2px 8px; }
+
+/* ---------- Phones ---------- */
+@media (max-width: 720px) {
+  .req-line { grid-template-columns: 100px minmax(0, 1fr); }
+  .req-line .btn { grid-column: 1 / -1; }
+  .kv-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .kv-row .kv-v { grid-column: 2 / 3; }
+  .kv-row .kv-x { grid-column: 3; grid-row: 1 / span 2; }
+  .kv-row input[type='checkbox'] { grid-row: 1 / span 2; }
+  .step-head { gap: 12px; }
+  .step-head .hist summary { padding: 6px 12px; }
+  .resp-actions { margin-left: 0; }
+}
+/* Very large monitors: same left/right split as the Runner and Sequence pages. */
+@media (min-width: 1700px) {
+  .page.simple { grid-template-columns: minmax(0, 3fr) minmax(460px, 2fr); }
+}

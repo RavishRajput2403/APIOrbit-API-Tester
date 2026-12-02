@@ -1,0 +1,13 @@
+{
+  "name": "apiorbit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Send a spreadsheet to any API. One request per row, and you see every response.",
+  "scripts": {
+    "dev": "node dev-server.js",
+    "start": "node dev-server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

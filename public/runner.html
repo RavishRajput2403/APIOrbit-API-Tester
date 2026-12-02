@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- APP NAME: change "APIOrbit" here, in the <h1> below, and in the favicon title if you rename it. -->
+  <title>APIOrbit Runner</title>
+  <meta name="description" content="Send a spreadsheet to any API. One request per row, and you see every response.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff9a4d'/%3E%3Cstop offset='1' stop-color='%23f2540b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='5' transform='rotate(-30 16 16)' fill='none' stroke='white' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='4.2' fill='white'/%3E%3Ccircle cx='25' cy='11' r='2.2' fill='white'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=fallback">
+  <link rel="stylesheet" href="styles.css?v=20261202">
+  <link rel="stylesheet" href="extras.css?v=20261202">
+  <script src="extras.js?v=20261202"></script>
+  <script src="app.js?v=20261202" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-inner">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <defs><linearGradient id="orbitGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a4d"/><stop offset="1" stop-color="#f2540b"/></linearGradient></defs>
+          <rect width="32" height="32" rx="10" fill="url(#orbitGrad)"/>
+          <ellipse cx="16" cy="16" rx="11" ry="5" transform="rotate(-30 16 16)" fill="none" stroke="#fff" stroke-width="2"/>
+          <circle cx="16" cy="16" r="4.2" fill="#fff"/>
+          <circle cx="25" cy="11" r="2.2" fill="#fff"/>
+        </svg>
+        <div>
+          <h1>APIOrbit</h1>
+          <p>One CSV in. Every response out.</p>
+        </div>
+      </div>
+      <nav class="mode-nav" aria-label="Choose a mode">
+        <a href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/></svg>Request</a>
+        <a href="runner.html" class="go" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>Runner</a>
+        <a href="sequence.html" class="seq-link"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="18" r="2.2"/><path d="M6.8 7.4l3.4 3.2M13.8 13.4l3.4 3.2"/></svg>Sequence</a>
+      </nav>
+      <div class="top-right">
+        <button id="btnNew" class="new-btn" type="button" title="Clear everything and start a new request">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New
+        </button>
+        <span id="serverChip" class="status" role="status">Checking…</span>
+        <button id="btnLock" class="icon-btn" type="button" title="Team password" aria-label="Team password" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        </button>
+        <button id="btnTheme" class="icon-btn" type="button" title="Switch light or dark" aria-label="Switch light or dark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app" class="wrap page">
+
+    <!-- STEP 1: where to send it -->
+    <section class="card" aria-labelledby="h1step">
+      <header class="step-head">
+        <span class="step-num" aria-hidden="true">1</span>
+        <div><h2 id="h1step">Where should it go?</h2><p>Your API address and how to log in.</p></div>
+      </header>
+
+      <div class="field">
+        <label for="url">API address</label>
+        <div class="url-row">
+          <select id="method" aria-label="Request type">
+            <option>POST</option><option>GET</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
+          </select>
+          <input id="url" class="mono" type="url" placeholder="https://api.example.com/v1/users" autocomplete="off" spellcheck="false">
+        </div>
+        <p id="urlHint" class="note warn"></p>
+      </div>
+
+      <div class="field">
+        <span class="label">How do you log in?</span>
+        <fieldset class="seg">
+          <legend class="sr-only">Login method</legend>
+          <label><input type="radio" name="auth" value="bearer" checked><span>Bearer token</span></label>
+          <label><input type="radio" name="auth" value="query"><span>API key in the URL</span></label>
+          <label><input type="radio" name="auth" value="none"><span>No login</span></label>
+        </fieldset>
+      </div>
+
+      <div class="field" id="keyParamField" hidden>
+        <label for="keyParam">Name of the key in the URL</label>
+        <input id="keyParam" class="mono" type="text" value="api_key" autocomplete="off" spellcheck="false">
+        <p class="hint">Requests will go to <code>…?api_key=your-key</code></p>
+      </div>
+
+      <div class="field" id="tokenField">
+        <label for="token">Your token or API key</label>
+        <div class="with-btn">
+          <input id="token" class="mono" type="password" autocomplete="off" spellcheck="false" placeholder="Paste it here">
+          <button id="tokenToggle" class="btn quiet" type="button" aria-pressed="false">Show</button>
+        </div>
+        <p class="hint">Stays in this browser tab. It is hidden everywhere in the results.</p>
+      </div>
+
+      <label class="check" id="teamTokenRow" hidden>
+        <input id="useTeamToken" type="checkbox"><span>Use the shared team token instead</span>
+      </label>
+    </section>
+
+    <!-- STEP 2: data and payload -->
+    <section class="card" aria-labelledby="h2step">
+      <header class="step-head">
+        <span class="step-num" aria-hidden="true">2</span>
+        <div><h2 id="h2step">What should it send?</h2><p>Upload a CSV. Every row becomes one request.</p></div>
+      </header>
+
+      <div class="data-grid">
+        <label class="drop" id="drop">
+          <input id="fileInput" type="file" accept=".csv,text/csv,.txt">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></svg>
+          <strong>Choose a CSV file</strong>
+          <span>or drop it here</span>
+          <span id="fileName" class="mono file-name"></span>
+        </label>
+        <div class="field">
+          <label for="csvText">Or paste it</label>
+          <textarea id="csvText" class="mono" rows="4" placeholder="name,email,role&#10;Alice,alice@example.com,admin" spellcheck="false"></textarea>
+        </div>
+      </div>
+      <div class="data-actions">
+        <span id="dataSummary" aria-live="polite"></span>
+        <button id="btnSample" class="btn quiet" type="button">Try sample data</button>
+      </div>
+      <div id="previewWrap" class="table-wrap preview" hidden>
+        <table class="preview-table"><thead id="previewHead"></thead><tbody id="previewBody"></tbody></table>
+      </div>
+
+      <div id="payloadField" class="payload">
+        <div class="field">
+          <div class="label-row">
+            <label for="payload">Payload (the JSON body)</label>
+            <button id="btnFill" class="btn quiet small" type="button">Reset from my columns</button>
+          </div>
+          <textarea id="payload" class="mono" rows="7" placeholder='{&#10;  "name": "{{name}}",&#10;  "email": "{{email}}"&#10;}' spellcheck="false"></textarea>
+          <p class="hint">This is sent once per row. Wherever you write <code>{{column}}</code>, that row's value goes in. Keep it inside quotes. If a CSV column already holds the whole JSON, write only <code>{{thatColumn}}</code> and its content is sent as the body.</p>
+        </div>
+        <div id="chipsRow" class="chips-row" hidden>
+          <span class="hint">Click to insert:</span>
+          <div id="chips" class="chips"></div>
+        </div>
+        <label class="check"><input id="coerce" type="checkbox"><span>Send 42, true and false as numbers and booleans, not text</span></label>
+        <p id="payloadNote" class="note warn" aria-live="polite"></p>
+        <div id="payloadPreview" hidden>
+          <span class="label">Row 1 will send</span>
+          <pre id="previewCode" class="code"></pre>
+        </div>
+      </div>
+      <p id="getNote" class="note info" hidden>
+        <strong>GET and DELETE have no body.</strong> Your CSV columns are added to the address automatically.
+        To place them yourself, write <code>{{column}}</code> in the address, like <code>https://api.example.com/users/{{id}}</code>.
+      </p>
+    </section>
+
+    <!-- STEP 3: send and watch -->
+    <section class="card" aria-labelledby="h3step">
+      <header class="step-head">
+        <span class="step-num" aria-hidden="true">3</span>
+        <div><h2 id="h3step">Send it</h2><p>Watch results arrive. Click any row to see exactly what was sent and received.</p></div>
+      </header>
+
+      <details class="more">
+        <summary>More options</summary>
+        <div class="more-grid">
+          <div class="field wide">
+            <label for="extraHeaders">Extra headers (JSON, optional)</label>
+            <textarea id="extraHeaders" class="mono" rows="2" placeholder='{"X-Env": "staging"}' spellcheck="false"></textarea>
+          </div>
+          <fieldset class="seg wide">
+            <legend class="sr-only">Speed</legend>
+            <label><input type="radio" name="mode" value="sequential" checked><span>One at a time</span></label>
+            <label><input type="radio" name="mode" value="concurrent"><span>Several at once</span></label>
+          </fieldset>
+          <div class="field" id="concurrencyField" hidden>
+            <label for="concurrency">How many at once</label>
+            <input id="concurrency" class="mono" type="number" min="1" max="20" value="5">
+          </div>
+          <div class="field">
+            <label for="retries">Retry failures</label>
+            <input id="retries" class="mono" type="number" min="0" max="5" value="2">
+          </div>
+          <div class="field">
+            <label for="timeout">Give up after (seconds)</label>
+            <input id="timeout" class="mono" type="number" min="1" max="25" value="10">
+          </div>
+          <div class="field">
+            <label for="expected">A row passes when the status is</label>
+            <input id="expected" class="mono" type="text" value="200, 201" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="requiredField">and the response contains</label>
+            <input id="requiredField" class="mono" type="text" value="" placeholder="optional, e.g. id or data.user.id" autocomplete="off" spellcheck="false">
+          </div>
+          <label class="check wide"><input id="checkBody" type="checkbox" checked><span>Fail a 200 when the response lists failures (for example a non-empty <code>failureList</code>, <code>failCount</code> above 0, or <code>success: false</code>)</span></label>
+          <p class="hint wide">Timeouts, connection errors and 5xx responses are retried. Leave the response field blank to check the status only.</p>
+        </div>
+      </details>
+
+      <div class="delay-row">
+        <div class="field">
+          <label for="delay">Delay between requests</label>
+          <div class="unit-input">
+            <input id="delay" class="mono" type="number" min="0" max="60000" step="50" value="500" inputmode="numeric">
+            <span>ms</span>
+          </div>
+        </div>
+        <div id="delayPresets" class="presets" role="group" aria-label="Delay presets">
+          <button type="button" class="preset" data-ms="0">None</button>
+          <button type="button" class="preset" data-ms="250">250 ms</button>
+          <button type="button" class="preset" data-ms="500">500 ms</button>
+          <button type="button" class="preset" data-ms="1000">1 s</button>
+          <button type="button" class="preset" data-ms="2000">2 s</button>
+        </div>
+        <p id="delayHint" class="hint"></p>
+      </div>
+
+      <div class="actions">
+        <button id="btnRun" class="btn primary big" type="button" disabled title="Ctrl+Enter">Send all rows</button>
+        <button id="btnStop" class="btn" type="button" disabled>Stop</button>
+        <button id="btnRerun" class="btn" type="button" disabled>Retry failed</button>
+        <button id="btnExport" class="btn" type="button" disabled>Download results</button>
+      </div>
+
+      <p id="summary" class="summary" aria-live="polite">Add a CSV to begin.</p>
+      <div id="tape" class="tape" role="img" aria-label="No rows yet"></div>
+
+      <dl class="stats">
+        <div class="stat good"><dd id="stPassed">0</dd><dt>Passed</dt></div>
+        <div class="stat bad"><dd id="stFailed">0</dd><dt>Failed</dt></div>
+        <div class="stat"><dd id="stAvg">–</dd><dt>Average time</dt></div>
+        <div class="stat"><dd id="stElapsed">–</dd><dt>Total time</dt></div>
+      </dl>
+
+      <div class="results-head">
+        <h3>Results</h3>
+        <fieldset class="seg seg-small" id="filters">
+          <legend class="sr-only">Filter results</legend>
+          <label><input type="radio" name="filter" value="all" checked><span>All <b id="cntAll">0</b></span></label>
+          <label><input type="radio" name="filter" value="pass"><span>Passed <b id="cntPass">0</b></span></label>
+          <label><input type="radio" name="filter" value="fail"><span>Failed <b id="cntFail">0</b></span></label>
+        </fieldset>
+      </div>
+      <div class="table-wrap results-wrap">
+        <table class="results">
+          <thead><tr><th>Row</th><th>Result</th><th>Status</th><th>Time</th><th>Data</th><th>Problem</th></tr></thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+        <p id="emptyResults" class="empty">Nothing sent yet.</p>
+      </div>
+      <p id="capNote" class="hint" hidden></p>
+      <span id="stP95" hidden></span>
+    </section>
+  </main>
+
+  <!-- Request and response details -->
+  <div id="scrim" class="scrim"></div>
+  <aside id="drawer" class="drawer" aria-label="Request and response details" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <h2 id="drawerTitle">Row</h2>
+        <div id="drawerMeta" class="drawer-meta"></div>
+      </div>
+      <button id="drawerClose" class="btn quiet" type="button">Close</button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+  </aside>
+
+  <!-- Team password -->
+  <div id="pwModal" class="modal" hidden>
+    <form id="pwForm">
+      <h2>Team password</h2>
+      <p class="hint">Ask the person who set this up. It is remembered for this tab only.</p>
+      <div class="field">
+        <label for="pwInput">Password</label>
+        <input id="pwInput" type="password" autocomplete="current-password">
+      </div>
+      <div class="actions">
+        <button class="btn primary" type="submit">Save password</button>
+        <button id="pwCancel" class="btn quiet" type="button">Cancel</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>
