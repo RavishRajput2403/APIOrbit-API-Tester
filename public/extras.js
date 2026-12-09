@@ -3,6 +3,54 @@
 (function () {
   'use strict';
 
+  /* Remember logins on this computer.
+     The pages keep the token, the team password, each Sequence API's own token and the Request form
+     in sessionStorage (this tab only). When "Remember on this computer" is on (the default), a copy is
+     also kept in localStorage and put back when you open a new tab, so you don't type them again.
+     Turning it off deletes those copies. */
+  var KEEP = ['bat.token', 'bat.pw', 'apiorbit.sequence.tokens', 'apiorbit.simple.form'];
+  var KEEP_PREFIX = 'apiorbit.keep.';
+  function rememberOn() {
+    try { return localStorage.getItem('apiorbit.remember') !== '0'; } catch (e) { return false; }
+  }
+  window.apiorbitRemember = rememberOn;
+  try {
+    var proto = Storage.prototype;
+    var origSet = proto.setItem;
+    var origRemove = proto.removeItem;
+    if (rememberOn()) {
+      KEEP.forEach(function (k) {
+        var v = localStorage.getItem(KEEP_PREFIX + k);
+        if (v !== null && sessionStorage.getItem(k) === null) origSet.call(sessionStorage, k, v);
+      });
+    }
+    proto.setItem = function (k, v) {
+      origSet.call(this, k, v);
+      if (this === window.sessionStorage && KEEP.indexOf(k) >= 0 && rememberOn()) {
+        try { origSet.call(localStorage, KEEP_PREFIX + k, String(v)); } catch (e) { /* storage full */ }
+      }
+    };
+    proto.removeItem = function (k) {
+      origRemove.call(this, k);
+      if (this === window.sessionStorage && KEEP.indexOf(k) >= 0) origRemove.call(localStorage, KEEP_PREFIX + k);
+    };
+    document.addEventListener('DOMContentLoaded', function () {
+      var boxes = document.querySelectorAll('input[data-remember]');
+      Array.prototype.forEach.call(boxes, function (box) {
+        box.checked = rememberOn();
+        box.addEventListener('change', function () {
+          origSet.call(localStorage, 'apiorbit.remember', box.checked ? '1' : '0');
+          KEEP.forEach(function (k) {
+            if (box.checked) {
+              var v = sessionStorage.getItem(k);
+              if (v !== null) origSet.call(localStorage, KEEP_PREFIX + k, v);
+            } else origRemove.call(localStorage, KEEP_PREFIX + k);
+          });
+        });
+      });
+    });
+  } catch (e) { /* storage blocked: logins stay in this tab only */ }
+
   /* 0) No blink when you switch pages.
      This file loads in <head> before anything is drawn, so the saved light/dark theme is set
      here, before the first paint. (The page scripts load later and would flash the light theme.) */
@@ -139,7 +187,7 @@
     try { lastWarm = Number(sessionStorage.getItem('apiorbit.warm')) || 0; } catch (e) { /* ignore */ }
     if (isLocal || document.prerendering || now - lastWarm < 4 * 60 * 1000) return; // once per tab every few minutes, not on every page
     try { sessionStorage.setItem('apiorbit.warm', String(now)); } catch (e) { /* ignore */ }
-    try { fetch('/api/proxy', { method: 'GET', cache: 'no-store' }).catch(function () {}); } catch (e) { /* ignore */ }
+    try { fetch('/api/proxy', { method: 'GET', cache: 'no-store' }).catch(function () { }); } catch (e) { /* ignore */ }
   }
   warm();
   document.addEventListener('visibilitychange', function () { if (!document.hidden) warm(); });

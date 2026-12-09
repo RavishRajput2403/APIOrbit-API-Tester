@@ -920,7 +920,7 @@ function newRequest() {
     if (!ok) return;
   }
   // Every box goes back to the value written in the HTML.
-  [...SAVED_FIELDS, 'token', 'csvText'].forEach((id) => {
+  [...SAVED_FIELDS, ...(window.apiorbitRemember && window.apiorbitRemember() ? [] : ['token']), 'csvText'].forEach((id) => {
     const el = $('#' + id);
     el.value = el.tagName === 'SELECT' ? el.options[0].value : el.defaultValue;
   });
@@ -930,7 +930,7 @@ function newRequest() {
   $('#token').type = 'password';
   $('#tokenToggle').textContent = 'Show';
   $('#tokenToggle').setAttribute('aria-pressed', 'false');
-  session.remove('bat.token');
+  if (!(window.apiorbitRemember && window.apiorbitRemember())) session.remove('bat.token'); // remembered logins survive New
   closeDrawer();
   state.payloadTouched = false;
   state.filter = 'all';
@@ -1064,4 +1064,10 @@ function init() {
   loadServerConfig();
 }
 
-init();
+// If anything in the setup fails, still check the server instead of staying on "Checking…".
+try {
+  init();
+} catch (err) {
+  console.error('APIOrbit setup problem:', err);
+  try { if (typeof loadServerConfig === 'function') loadServerConfig(); } catch (e) { console.error(e); }
+}

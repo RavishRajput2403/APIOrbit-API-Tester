@@ -495,11 +495,12 @@
       if (!ok) return;
     }
     writeForm({ method: 'POST', url: '', params: [], headers: [], auth: { mode: 'bearer', keyParam: 'api_key' }, body: '', timeout: 15, checkBody: true });
-    $('#token').value = '';
+    const keepLogin = window.apiorbitRemember && window.apiorbitRemember(); // remembered logins survive New
+    if (!keepLogin) $('#token').value = '';
     $('#token').type = 'password';
     $('#tokenToggle').textContent = 'Show';
     $('#tokenToggle').setAttribute('aria-pressed', 'false');
-    session.remove('bat.token');
+    if (!keepLogin) session.remove('bat.token');
     $('input[name="rtab"][value="auth"]').checked = true;
     showReqError('');
     renderEmpty();

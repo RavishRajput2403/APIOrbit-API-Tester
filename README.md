@@ -27,7 +27,8 @@ Example: five APIs. Press **Run all** and API 1 sends its rows, then APIOrbit wa
    - Between two cards: **Then wait [30] [seconds/minutes] before the next API** (presets: none, 30 s, 1 min, 5 min).
    - The tick box turns an API off without deleting it. Arrows reorder, the copy icon duplicates.
    - **Save as file / Open file** stores the whole sequence as `sequence.json` to reuse or share (tokens are never included).
-3. **Run the sequence** (step 3): **Run all** (or Ctrl+Enter), **Stop**, and **Skip wait** to start the next API now. The track shows each API's progress and a countdown to the next one. Tick **Stop the sequence if an API has any failed rows** to halt on failures.
+3. **How to run** (step 3): choose **Automatic, with the waits** (Run all, described next) or **Manual, one API at a time**. In Manual mode the button reads **Run first API**, then **Run next: <name>**; nothing starts until you press it, the waits are not used, and you can edit the next API between runs. **Start over** clears the results and goes back to the first API. If you Stop an API, the button offers **Run again** for it, and its earlier rows are replaced.
+4. **Run the sequence** (step 3): **Run all** (or Ctrl+Enter), **Stop**, and **Skip wait** to start the next API now. The track shows each API's progress and a countdown to the next one. Tick **Stop the sequence if an API has any failed rows** to halt on failures.
 
 Results from every API go in one table (filter by API, passed or failed); click a row for the full request and response. **Download results** saves `sequence-results.csv` with `api_order, api_name, row, method, url, payload, http_status, result, latency_ms, attempts, error`.
 
@@ -184,7 +185,11 @@ vercel.json         Vercel settings and security headers
 
 ## Speed (switching pages on Vercel)
 
-- **Files are cached.** Every CSS/JS link in the three `.html` files ends in `?v=20261202`. Vercel tells browsers to keep those files for a year, so switching pages doesn't re-download or re-check them.
-  **When you change any `.css` or `.js` file, change that number** (in all three `.html` files, e.g. to `?v=20261203`) so browsers pick up the new version.
+- **Files are cached.** Every CSS/JS link in the three `.html` files ends in `?v=20261204`. Vercel tells browsers to keep those files for a year, so switching pages doesn't re-download or re-check them.
+  **When you change any `.css` or `.js` file, change that number** (in all three `.html` files, e.g. to `?v=20261204`) so browsers pick up the new version.
 - **The next page loads before you click.** `public/speculation-rules.json` (sent with the `Speculation-Rules` header in `vercel.json`) lets Chrome and Edge load a page in the background as you hover its tab, so the switch is instant. Other browsers fetch the page early instead.
 - **`/api/config` is cached for 5 minutes** in the browser, and the wake-up ping to `/api/proxy` is sent once per tab every few minutes instead of on every page.
+
+## Remembered logins
+
+Under every token box there is **Remember on this computer** (on by default). When it's on, the token, the team password, each Sequence API's own token and the Request page form are kept in this browser, so a new tab or a new day doesn't ask for them again, and **New** keeps the token. Turn it off on a shared computer: that deletes the saved copies, and logins then last only for the current tab.

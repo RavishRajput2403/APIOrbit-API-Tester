@@ -94,6 +94,7 @@ const state = {
   serverLoaded: false,
   password: session.get('bat.pw') || '',
   csvNotSaved: false,
+  single: null, // { id } after you press Run on one API, so the summary can describe it
 };
 
 /** Everything a new API step starts with. */
@@ -424,6 +425,7 @@ function stepHtml(step, i) {
       </span>
       <span class="seq-sum" data-part="sum"></span>
       <div class="seq-tools">
+        <button type="button" class="seq-runone" data-act="runone" title="Send this API's rows now, on its own, without waiting for the others"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>Run</button>
         <button type="button" class="icon-btn" data-act="up" title="Move up" aria-label="Move up"${i === 0 ? ' disabled' : ''}><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
         <button type="button" class="icon-btn" data-act="down" title="Move down" aria-label="Move down"${i === state.steps.length - 1 ? ' disabled' : ''}><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
         <button type="button" class="icon-btn" data-act="copy" title="Duplicate" aria-label="Duplicate"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
@@ -739,6 +741,7 @@ async function onStepClick(e) {
 
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (!act) return;
+  if (act === 'runone') return runOne(step);
   if (act === 'toggle') {
     step.open = !step.open;
     const el = $(`.seq-step[data-id="${step.id}"]`);
@@ -1023,25 +1026,75 @@ function clearRunView() {
   state.fatal = null;
   state.halted = '';
   state.selected = null;
+  state.single = null;
   renderRun();
+}
+
+/** Check every turned-on API before a run. Opens the first one with a problem and returns false. */
+function readyToRun(active) {
+  if (!active.length) { toast('Turn on at least one API (the tick box next to its number).', 'error'); return false; }
+  for (const step of active) {
+    const problem = stepProblem(step);
+    if (problem) {
+      if (!step.open) { step.open = true; renderSteps(); }
+      $(`.seq-step[data-id="${step.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      toast(`${nameOf(step)}: ${problem}`, 'error');
+      return false;
+    }
+  }
+  if (state.server.passwordRequired && !state.password) { openPasswordModal(); return false; }
+  const noLogin = active.filter((s) => { const a = authFor(s); return a.mode !== 'none' && !a.token && !a.useTeamToken; });
+  if (noLogin.length) toast(`No token entered for ${noLogin.map(nameOf).join(', ')}. Those requests go out without a login.`, 'warn');
+  return true;
+}
+
+/**
+ * Run ONE API now, on its own rows, whenever you choose (the Run button on its card).
+ * Its earlier results are replaced; results of the other APIs are kept.
+ */
+async function runOne(step) {
+  if (state.running) return;
+  if (!readyToRun([step])) return;
+  const cfg = configOf(step);
+  const rows = rowsOf(step);
+  state.results = state.results.filter((r) => r.stepId !== step.id);
+  const p = { state: 'running', total: rows.length, done: 0, passed: 0, failed: 0, startedAt: performance.now(), endedAt: 0, waitUntil: 0, waitTotal: 0 };
+  state.progress.set(step.id, p);
+  if (!state.runOrder.includes(step.id)) {
+    state.runOrder = state.steps.filter((s) => s.id === step.id || state.runOrder.includes(s.id)).map((s) => s.id);
+  }
+  state.single = { id: step.id };
+  state.fatal = null;
+  state.halted = '';
+  state.selected = null;
+  state.running = true;
+  state.controller = new AbortController();
+  const { signal } = state.controller;
+  state.startedAt = performance.now();
+  state.endedAt = 0;
+  setEditorLocked(true);
+  const ticker = setInterval(tick, 250);
+  renderRun();
+
+  await runStep(step, cfg, rows, p, signal);
+
+  p.endedAt = performance.now();
+  p.state = signal.aborted ? 'stopped' : 'done';
+  state.results.forEach((r) => { if (r.state === 'running' || r.state === 'queued') r.state = 'cancelled'; });
+  clearInterval(ticker);
+  state.running = false;
+  state.endedAt = performance.now();
+  setEditorLocked(false);
+  renderRun();
+  if (state.fatal) toast(state.fatal, 'error');
+  else if (p.state === 'stopped') toast(`Stopped "${nameOf(step)}" after ${p.done} of ${p.total} rows.`, 'warn');
+  else toast(`"${nameOf(step)}" done: ${p.passed} passed, ${p.failed} failed.`, p.failed ? 'warn' : '');
 }
 
 async function runAll() {
   if (state.running) return;
   const active = state.steps.filter((s) => s.enabled);
-  if (!active.length) return toast('Turn on at least one API (the tick box next to its number).', 'error');
-  for (const step of active) {
-    const problem = stepProblem(step);
-    if (problem) {
-      if (!step.open) { step.open = true; renderSteps(); }
-      const el = $(`.seq-step[data-id="${step.id}"]`);
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return toast(`${nameOf(step)}: ${problem}`, 'error');
-    }
-  }
-  if (state.server.passwordRequired && !state.password) return openPasswordModal();
-  const noLogin = active.filter((s) => { const a = authFor(s); return a.mode !== 'none' && !a.token && !a.useTeamToken; });
-  if (noLogin.length) toast(`No token entered for ${noLogin.map(nameOf).join(', ')}. Those requests go out without a login.`, 'warn');
+  if (!readyToRun(active)) return;
 
   // Freeze each step's settings at the start so edits made later cannot change a running sequence.
   const plan = active.map((step) => ({ step, cfg: configOf(step), rows: rowsOf(step), waitMs: waitMsOf(step) }));
@@ -1052,6 +1105,7 @@ async function runAll() {
     state.progress.set(s.id, { state: s.enabled ? 'queued' : 'off', total: s.enabled ? rowsOf(s).length : 0, done: 0, passed: 0, failed: 0, startedAt: 0, endedAt: 0, waitUntil: 0, waitTotal: 0 });
   });
   state.runOrder = plan.map((p) => p.step.id);
+  state.single = null;
   state.running = true;
   state.fatal = null;
   state.halted = '';
@@ -1268,7 +1322,14 @@ function renderStats() {
 
   let text;
   const active = state.steps.filter((s) => s.enabled);
-  if (state.running) {
+  const single = state.single && stepById(state.single.id);
+  if (single && !state.fatal) {
+    const sp = state.progress.get(single.id);
+    if (state.running) text = `Running "${nameOf(single)}" on its own.`;
+    else if (sp && sp.state === 'stopped') text = `Stopped "${nameOf(single)}" after ${sp.done} of ${sp.total} rows.`;
+    else if (sp) text = `Ran "${nameOf(single)}" on its own: ${sp.passed} passed, ${sp.failed} failed. Press Run on another API, or Run all for the whole sequence.`;
+  }
+  if (text) { /* set above */ } else if (state.running) {
     const current = state.runOrder.map((id) => [id, state.progress.get(id)]).find(([, p]) => p.state === 'running' || p.waitUntil);
     if (current && current[1].waitUntil) {
       const nextId = state.runOrder[state.runOrder.indexOf(current[0]) + 1];
@@ -1299,6 +1360,7 @@ function updateButtons() {
   const waiting = state.running && [...state.progress.values()].some((p) => p.waitUntil);
   $('#btnRun').disabled = state.running;
   $('#btnRun').textContent = state.running ? 'Running…' : 'Run all';
+  $$('#steps [data-act="runone"]').forEach((b) => { b.disabled = state.running; });
   $('#btnStop').disabled = !state.running;
   $('#btnSkip').disabled = !waiting;
   $('#btnExport').disabled = !anyDone;
@@ -1662,4 +1724,12 @@ function init() {
   loadServerConfig();
 }
 
-init();
+// If anything in the setup fails (for example an older HTML file without a new button),
+// still draw the APIs and check the server, instead of leaving a blank page on "Checking…".
+try {
+  init();
+} catch (err) {
+  console.error('APIOrbit setup problem:', err);
+  try { renderSteps(); renderRun(); } catch (e) { console.error(e); }
+  try { loadServerConfig(); } catch (e) { console.error(e); }
+}
