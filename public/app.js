@@ -29,7 +29,7 @@ const TOKEN_REF = '$' + '{API_TOKEN}'; // shell variable used in copied cURL com
 
 const safeStore = (kind) => ({
   get(k) { try { return window[kind].getItem(k); } catch { return null; } },
-  set(k, v) { try { window[kind].setItem(k, v); } catch { /* storage blocked: ignore */ } },
+  set(k, v) { try { window[kind].setItem(k, v); return true; } catch { return false; } },
   remove(k) { try { window[kind].removeItem(k); } catch { /* ignore */ } },
 });
 const local = safeStore('localStorage');
@@ -223,13 +223,23 @@ function saveConfig() {
   SAVED_FIELDS.forEach((id) => { data[id] = $('#' + id).value; });
   SAVED_CHECKS.forEach((id) => { data[id] = $('#' + id).checked; });
   SAVED_RADIOS.forEach((name) => { data[name] = checkedValue(name); });
-  local.set('apiorbit.config.v2', JSON.stringify(data)); // the token is never saved here
+  // Also keep the token (unless "Remember on this computer" is off) and the CSV data, so the page
+  // comes back exactly as you left it after closing the tab or the browser.
+  const remember = window.apiorbitRemember ? window.apiorbitRemember() : true;
+  data.token = remember ? $('#token').value : '';
+  const csv = $('#csvText').value;
+  data.csvText = csv.length <= 2000000 ? csv : '';
+  data.fileName = data.csvText ? $('#fileName').textContent : '';
+  if (!local.set('apiorbit.config.v2', JSON.stringify(data))) {
+    data.csvText = ''; data.fileName = ''; // browser storage full: keep everything except the CSV
+    local.set('apiorbit.config.v2', JSON.stringify(data));
+  }
 }
 
 function loadConfig() {
   let data = null;
   try { data = JSON.parse(local.get('apiorbit.config.v2') || 'null'); } catch { /* ignore */ }
-  if (!data) return;
+  if (!data) return null;
   state.payloadTouched = Boolean(data.payloadTouched);
   SAVED_FIELDS.forEach((id) => { if (data[id] !== undefined) $('#' + id).value = data[id]; });
   SAVED_CHECKS.forEach((id) => { if (data[id] !== undefined) $('#' + id).checked = data[id]; });
@@ -237,6 +247,7 @@ function loadConfig() {
     const el = $(`input[name="${name}"][value="${data[name]}"]`);
     if (el) el.checked = true;
   });
+  return data;
 }
 
 function updateVisibility() {
@@ -952,8 +963,10 @@ function onFormChange() {
 }
 
 function init() {
-  loadConfig();
-  $('#token').value = session.get('bat.token') || '';
+  const saved = loadConfig() || {};
+  const remember = window.apiorbitRemember ? window.apiorbitRemember() : true;
+  $('#token').value = session.get('bat.token') || (remember && typeof saved.token === 'string' ? saved.token : '');
+  if ($('#token').value && !session.get('bat.token')) session.set('bat.token', $('#token').value);
   applyTheme(local.get('apiorbit.theme') || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 
   // The payload listener must be registered before the page-level one so "touched" is set before saving.
@@ -1061,6 +1074,12 @@ function init() {
   renderData();
   renderAll();
   updatePayloadUI();
+  // Bring back the CSV data from last time (the payload and settings are already restored).
+  if (typeof saved.csvText === 'string' && saved.csvText.trim()) {
+    $('#csvText').value = saved.csvText;
+    setData(saved.csvText);
+    $('#fileName').textContent = saved.fileName || '';
+  }
   loadServerConfig();
 }
 

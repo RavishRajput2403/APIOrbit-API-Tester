@@ -46,10 +46,44 @@
               if (v !== null) origSet.call(localStorage, KEEP_PREFIX + k, v);
             } else origRemove.call(localStorage, KEEP_PREFIX + k);
           });
+          if (!box.checked) {
+            // Also take the tokens out of the saved Sequence (its APIs, payloads and data stay).
+            try {
+              var cfg = JSON.parse(localStorage.getItem('apiorbit.config.v2') || 'null');
+              if (cfg) { cfg.token = ''; origSet.call(localStorage, 'apiorbit.config.v2', JSON.stringify(cfg)); }
+            } catch (e) { /* ignore */ }
+            try {
+              var seq = JSON.parse(localStorage.getItem('apiorbit.sequence.v1') || 'null');
+              if (seq && Array.isArray(seq.steps)) {
+                seq.sharedToken = '';
+                seq.steps.forEach(function (st) { if (st) delete st.token; });
+                origSet.call(localStorage, 'apiorbit.sequence.v1', JSON.stringify(seq));
+              }
+            } catch (e) { /* ignore */ }
+          }
         });
       });
     });
   } catch (e) { /* storage blocked: logins stay in this tab only */ }
+
+  /* Start where you left off: opening the app's main address in a new tab (or after restarting the
+     browser) goes straight to the page you used last: Request, Runner or Sequence. Clicking a tab
+     inside the app always goes where you clicked. */
+  try {
+    var here = /runner\.html$/.test(location.pathname) ? 'runner.html'
+      : /sequence\.html$/.test(location.pathname) ? 'sequence.html'
+      : /(^\/$|\/index\.html$)/.test(location.pathname) ? '' : null;
+    var firstPageInTab = !sessionStorage.getItem('apiorbit.tabStarted');
+    sessionStorage.setItem('apiorbit.tabStarted', '1');
+    var rememberPage = function () { if (here !== null) localStorage.setItem('apiorbit.lastPage', here); };
+    var last = localStorage.getItem('apiorbit.lastPage');
+    if (here === '' && firstPageInTab && last && !document.prerendering && !location.search && !location.hash) {
+      document.documentElement.style.visibility = 'hidden'; // no flash of the Request page
+      location.replace(last);
+    } else if (document.prerendering) {
+      document.addEventListener('prerenderingchange', rememberPage, { once: true }); // only count it once you actually open it
+    } else rememberPage();
+  } catch (e) { /* storage blocked: always start on the page you opened */ }
 
   /* 0) No blink when you switch pages.
      This file loads in <head> before anything is drawn, so the saved light/dark theme is set
@@ -187,7 +221,7 @@
     try { lastWarm = Number(sessionStorage.getItem('apiorbit.warm')) || 0; } catch (e) { /* ignore */ }
     if (isLocal || document.prerendering || now - lastWarm < 4 * 60 * 1000) return; // once per tab every few minutes, not on every page
     try { sessionStorage.setItem('apiorbit.warm', String(now)); } catch (e) { /* ignore */ }
-    try { fetch('/api/proxy', { method: 'GET', cache: 'no-store' }).catch(function () { }); } catch (e) { /* ignore */ }
+    try { fetch('/api/proxy', { method: 'GET', cache: 'no-store' }).catch(function () {}); } catch (e) { /* ignore */ }
   }
   warm();
   document.addEventListener('visibilitychange', function () { if (!document.hidden) warm(); });

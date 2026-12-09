@@ -71,7 +71,9 @@ const MAX_TABLE_ROWS = 1000;
 const NO_BODY_METHODS = ['GET', 'DELETE'];
 const STORE_KEY = 'apiorbit.sequence.v1';
 const TOKENS_KEY = 'apiorbit.sequence.tokens';
-const MAX_SAVED_CSV = 1500000; // characters of CSV kept in this browser across all steps
+const MAX_SAVED_CSV = 4000000; // characters of CSV kept in this browser across all steps (browsers allow about 5 MB per site)
+/** Tokens are saved with the sequence unless "Remember on this computer" is turned off. */
+const rememberTokens = () => (window.apiorbitRemember ? window.apiorbitRemember() : true);
 
 let nextId = 1;
 const state = {
@@ -331,9 +333,11 @@ function saveSoon() {
   saveTimer = setTimeout(saveNow, 250);
 }
 
-function serializeSteps(includeCsv) {
+/** Every step's settings, payload, CSV and (if allowed) its own token. "Save as file" never includes tokens. */
+function serializeSteps(includeCsv, includeTokens = false) {
   return state.steps.map((s) => {
-    const { id, token, ...rest } = s; // tokens never leave this tab
+    const { id, token, ...rest } = s;
+    if (includeTokens && token) rest.token = token;
     if (!includeCsv) { rest.csv = ''; rest.fileName = ''; }
     return rest;
   });
@@ -344,15 +348,20 @@ function saveNow() {
   const csvSize = state.steps.reduce((n, s) => n + s.csv.length, 0);
   const includeCsv = csvSize <= MAX_SAVED_CSV;
   state.csvNotSaved = !includeCsv;
+  const keepTokens = rememberTokens();
   const data = {
+    savedAt: new Date().toISOString(),
     auth: checkedValue('auth'),
     keyParam: $('#keyParam').value,
+    sharedToken: keepTokens ? $('#token').value : '',
     useTeamToken: $('#useTeamToken').checked,
     stopOnFail: $('#stopOnFail').checked,
-    steps: serializeSteps(includeCsv),
+    loginOpen: $('#loginCard') ? $('#loginCard').classList.contains('open') : true,
+    steps: serializeSteps(includeCsv, keepTokens),
   };
+  // Everything for the Sequence page is kept in this one record in the browser's local storage.
   if (!local.set(STORE_KEY, JSON.stringify(data))) {
-    data.steps = serializeSteps(false);
+    data.steps = serializeSteps(false, keepTokens); // too big: keep everything except the CSV data
     state.csvNotSaved = true;
     local.set(STORE_KEY, JSON.stringify(data));
   }
@@ -367,7 +376,7 @@ function cleanStep(raw) {
   const base = newStep();
   if (!raw || typeof raw !== 'object') return base;
   for (const key of Object.keys(base)) {
-    if (key === 'id' || key === 'token' || !has(raw, key)) continue;
+    if (key === 'id' || !has(raw, key)) continue;
     const want = typeof base[key];
     const v = raw[key];
     if (want === 'boolean') base[key] = Boolean(v);
@@ -388,9 +397,11 @@ function loadSaved() {
     state.steps = [];
     data.steps.forEach((raw, i) => {
       const s = cleanStep(raw);
-      s.token = typeof tokens[i] === 'string' ? tokens[i] : '';
+      const tabToken = typeof tokens[i] === 'string' ? tokens[i] : ''; // older saves kept tokens per tab
+      s.token = rememberTokens() ? (s.token || tabToken) : tabToken;
       state.steps.push(s);
     });
+    state.savedSharedToken = rememberTokens() && typeof data.sharedToken === 'string' ? data.sharedToken : '';
     const authEl = $(`input[name="auth"][value="${data.auth}"]`);
     if (authEl) authEl.checked = true;
     if (typeof data.keyParam === 'string') $('#keyParam').value = data.keyParam;
@@ -1515,7 +1526,7 @@ function exportCsv() {
 
 function saveSequenceFile() {
   saveNow();
-  const data = { app: 'apiorbit-sequence', version: 1, savedAt: new Date().toISOString(), stopOnFail: $('#stopOnFail').checked, steps: serializeSteps(true) };
+  const data = { app: 'apiorbit-sequence', version: 1, savedAt: new Date().toISOString(), stopOnFail: $('#stopOnFail').checked, steps: serializeSteps(true, false) };
   download('sequence.json', JSON.stringify(data, null, 2), 'application/json');
   toast('Saved. Tokens are not included in the file.');
 }
@@ -1618,7 +1629,8 @@ function init() {
   applyTheme(local.get('apiorbit.theme') || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   loadSaved();
   nextId = Math.max(nextId, ...state.steps.map((s) => s.id + 1));
-  $('#token').value = session.get('bat.token') || '';
+  $('#token').value = session.get('bat.token') || state.savedSharedToken || '';
+  if ($('#token').value && !session.get('bat.token')) session.set('bat.token', $('#token').value); // other pages use it too
 
   // Shared login
   $('#app').addEventListener('change', (e) => {
@@ -1630,7 +1642,9 @@ function init() {
     }
   });
   $('#keyParam').addEventListener('input', () => { saveSoon(); updateLoginSummary(); });
-  $('#token').addEventListener('input', (e) => { session.set('bat.token', e.target.value); updateLoginSummary(); });
+  $('#token').addEventListener('input', (e) => { session.set('bat.token', e.target.value); updateLoginSummary(); saveSoon(); });
+  // Turning "Remember on this computer" on or off re-saves, adding or removing the tokens from the saved record.
+  $$('input[data-remember]').forEach((box) => box.addEventListener('change', () => setTimeout(saveNow, 0)));
   $('#btnLoginToggle').addEventListener('click', () => setLoginOpen(!$('#loginCard').classList.contains('open')));
   $('.seq-login-head').addEventListener('click', (e) => {
     // Clicking anywhere on a closed card's header opens it.
